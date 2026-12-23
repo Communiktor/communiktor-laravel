@@ -104,10 +104,13 @@ use Communiktor\Laravel\Facades\Communiktor;
 $id = Communiktor::messages()->text('237690000000', 'Hello');
 
 $code = Communiktor::otp()->send('237690000000');
-$verified = Communiktor::otp()->verify($code['otp'], $request->input('code'))['verified'];
+session(['verification' => ['phone' => '237690000000', 'otp' => $code['otp']]]);
+$verified = Communiktor::otp()->verify(session('verification.otp'), $request->input('code'))['verified'];
 
 $link = Communiktor::paymentLinks()->create(15000, '2 chargers', receiver: '237690000000');
 ```
+
+Keep the identifier of the code on your server with the number it was sent to, in the session for example, and never take them from the browser: someone could confirm their own number and claim another.
 
 You can also ask for `Communiktor\Communiktor` in a constructor. A refusal throws a `Communiktor\CommuniktorException`, with the reason, its `status`, and `uncertain`: true when the message may have left all the same, so check before you send it again.
 

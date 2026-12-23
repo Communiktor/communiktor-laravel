@@ -37,6 +37,7 @@ final class WebhookTest extends TestCase
         Event::fake([WebhookReceived::class]);
         $this->receive('{"event":"payment.completed","instance":"SHOP","data":{}}', 'whsec_other')->assertUnauthorized();
         $this->postJson('/communiktor/webhooks', ['event' => 'payment.completed'])->assertUnauthorized();
+        $this->call('POST', '/communiktor/webhooks', server: ['HTTP_X_COMMUNIKTOR_SIGNATURE' => 't='.str_repeat('9', 400).',v1='.str_repeat('0', 64)], content: '{}')->assertUnauthorized();
         config(['communiktor.webhook_secret' => null]);
         $this->receive('{"event":"payment.completed","instance":"SHOP","data":{}}', '')->assertUnauthorized();
         Event::assertNotDispatched(WebhookReceived::class);

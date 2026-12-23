@@ -15,16 +15,18 @@ final class HttpTransport implements Transport
 {
     public function __construct(private readonly Factory $http) {}
 
-    public function send(string $method, string $url, array $headers, ?string $body, float $timeout): array
+    public function send(string $method, #[\SensitiveParameter] string $url, #[\SensitiveParameter] array $headers, ?string $body, float $timeout): array
     {
-        $request = $this->http->withHeaders($headers)->timeout((int) ceil($timeout))->connectTimeout((int) ceil(min($timeout, 10)));
+        // Without redirects: the key and the message would go to another host.
+        $request = $this->http->withHeaders($headers)->withoutRedirecting()->timeout((int) ceil($timeout))->connectTimeout((int) ceil(min($timeout, 10)));
         if ($body !== null) {
             $request->withBody($body, $headers['Content-Type'] ?? 'application/json');
         }
         try {
             $response = $request->send($method, $url);
         } catch (ConnectionException $e) {
-            throw CommuniktorException::noAnswer(self::sent($e->getPrevious()), $e->getMessage(), $e);
+            // Without $e and without what follows "?": Guzzle keeps the key in its traces, and writes the signed address of a file.
+            throw CommuniktorException::noAnswer(self::sent($e->getPrevious()), (string) preg_replace('/\?\S*/', '', $e->getMessage()));
         }
 
         return [$response->status(), $response->body()];

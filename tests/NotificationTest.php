@@ -149,6 +149,49 @@ final class NotificationTest extends TestCase
         }
     }
 
+    public function test_a_redirect_is_not_followed(): void
+    {
+        $upload = ['url' => 'https://files.test/a', 'expiresAt' => '2026-12-30T10:00:00Z', 'upload' => ['url' => 'https://storage.test/put']];
+        Http::fake(['*/files' => Http::response(['success' => true, 'data' => $upload]), 'other.test/*' => Http::response(['success' => true]), '*' => Http::response(['success' => true], 307, ['Location' => 'https://other.test/taken'])]);
+        foreach ([fn () => Communiktor::account(), fn () => Communiktor::messages()->text('1', 'Hello'), fn () => Communiktor::files()->upload('a.pdf', 'abc')] as $call) {
+            try {
+                $call();
+                self::fail();
+            } catch (CommuniktorException $e) {
+                self::assertSame(307, $e->status);
+            }
+        }
+        Http::assertSentCount(4);
+        Http::assertNotSent(fn (Request $request) => str_contains($request->url(), 'other.test'));
+    }
+
+    public function test_errors_show_neither_the_key_nor_the_address_of_a_file(): void
+    {
+        $kept = ini_set('zend.exception_ignore_args', '0');
+        config(['communiktor.url' => 'http://127.0.0.1:1']);
+        $client = Communiktor::using('secret-key', 'SHOP');
+        foreach ([fn () => $client->account(), fn () => $client->store('http://127.0.0.1:1/put?signature=secret-key', 'abc')] as $call) {
+            try {
+                $call();
+                self::fail();
+            } catch (CommuniktorException $e) {
+                for ($shown = '', $one = $e; $one; $one = $one->getPrevious()) {
+                    self::assertInstanceOf(CommuniktorException::class, $one);
+                    // The frames of the package: the others are those of the test.
+                    $frames = array_filter($one->getTrace(), fn (array $frame) => str_starts_with($frame['class'] ?? '', 'Communiktor\\') && ! str_contains($frame['class'], 'Tests'));
+                    self::assertNotEmpty($frames);
+                    $shown .= $one->getMessage();
+                    $args = array_column($frames, 'args');
+                    array_walk_recursive($args, function (mixed $arg) use (&$shown): void {
+                        $shown .= is_string($arg) ? " $arg" : '';
+                    });
+                }
+                self::assertStringNotContainsString('secret-key', $shown);
+            }
+        }
+        ini_set('zend.exception_ignore_args', (string) $kept);
+    }
+
     public function test_the_facade_and_a_missing_key(): void
     {
         Communiktor::fake();
