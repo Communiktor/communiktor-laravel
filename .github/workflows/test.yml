@@ -1,0 +1,28 @@
+name: Test
+
+on:
+    push:
+        branches: [main]
+    pull_request:
+
+permissions:
+    contents: read
+
+jobs:
+    test:
+        runs-on: ubuntu-latest
+        strategy:
+            matrix:
+                include:
+                    - { php: '8.2', laravel: 12, testbench: 10 }
+                    - { php: '8.5', laravel: 12, testbench: 10 }
+                    - { php: '8.3', laravel: 13, testbench: 11 }
+                    - { php: '8.5', laravel: 13, testbench: 11 }
+        steps:
+            - uses: actions/checkout@v7
+            - uses: shivammathur/setup-php@v2
+              with:
+                  php-version: ${{ matrix.php }}
+                  coverage: none
+            - run: composer update --no-interaction --no-progress --with "illuminate/support:^${{ matrix.laravel }}.0" --with "orchestra/testbench:^${{ matrix.testbench }}.0"
+            - run: composer test

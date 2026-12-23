@@ -1,0 +1,31 @@
+{
+    "name": "communiktor/laravel",
+    "description": "WhatsApp notifications, verification codes and webhooks for Laravel, with the Communiktor API.",
+    "keywords": ["laravel", "whatsapp", "whatsapp-api", "notifications", "communiktor", "otp"],
+    "homepage": "https://docs.communiktor.com",
+    "license": "MIT",
+    "authors": [{ "name": "Communiktor" }],
+    "support": { "issues": "https://github.com/Communiktor/communiktor-laravel/issues", "docs": "https://docs.communiktor.com" },
+    "require": {
+        "php": "^8.2",
+        "communiktor/sdk": "^1.0",
+        "illuminate/http": "^12.0 || ^13.0",
+        "illuminate/notifications": "^12.0 || ^13.0",
+        "illuminate/routing": "^12.0 || ^13.0",
+        "illuminate/support": "^12.0 || ^13.0"
+    },
+    "require-dev": {
+        "orchestra/testbench": "^10.0 || ^11.0",
+        "phpunit/phpunit": "^11.5 || ^12.0 || ^13.0"
+    },
+    "autoload": { "psr-4": { "Communiktor\\Laravel\\": "src/" } },
+    "autoload-dev": { "psr-4": { "Communiktor\\Laravel\\Tests\\": "tests/" } },
+    "scripts": { "test": "phpunit" },
+    "extra": {
+        "laravel": {
+            "providers": ["Communiktor\\Laravel\\CommuniktorServiceProvider"],
+            "aliases": { "Communiktor": "Communiktor\\Laravel\\Facades\\Communiktor" }
+        }
+    },
+    "config": { "sort-packages": true }
+}
