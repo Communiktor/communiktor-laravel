@@ -42,7 +42,9 @@ class OrderShipped extends Notification implements ShouldQueue
 {
     use Queueable;
 
-    public int $tries = 1; // a second try could send the message twice
+    public int $tries = 3;
+
+    public int $backoff = 30;
 
     public function __construct(private Order $order) {}
 
@@ -54,10 +56,13 @@ class OrderShipped extends Notification implements ShouldQueue
     public function toCommuniktor(object $notifiable): CommuniktorMessage
     {
         return CommuniktorMessage::text("Your order {$this->order->number} is on its way.")
-            ->metadata(['order' => $this->order->id]);
+            ->metadata(['order' => $this->order->id])
+            ->idempotencyKey($this->id); // however many tries, the message leaves once
     }
 }
 ```
+
+Laravel gives each notification an `id` and keeps it when the queue tries again: with it as the key, the message leaves once, even when the answer of a first try was lost. The message must be the same at each try, so make what changes, such as a signed link, in the constructor. Without a key, keep `$tries` at 1.
 
 `toCommuniktor` can also return a simple string. A user without a number gets nothing, without an error.
 
@@ -112,7 +117,7 @@ $link = Communiktor::paymentLinks()->create(15000, '2 chargers', receiver: '2376
 
 Keep the identifier of the code on your server with the number it was sent to, in the session for example, and never take them from the browser: someone could confirm their own number and claim another.
 
-You can also ask for `Communiktor\Communiktor` in a constructor. A refusal throws a `Communiktor\CommuniktorException`, with the reason, its `status`, and `uncertain`: true when the message may have left all the same, so check before you send it again.
+You can also ask for `Communiktor\Communiktor` in a constructor. A refusal throws a `Communiktor\CommuniktorException`, with the reason, its `status`, and `uncertain`: true when the message may have left all the same, so check before you send it again, or give the call an `idempotencyKey` of yours from the start: the same request with the same key is done once in 24 hours.
 
 ### Several accounts
 

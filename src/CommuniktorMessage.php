@@ -114,6 +114,15 @@ final class CommuniktorMessage
     }
 
     /**
+     * For 24 hours, the same message with the same key leaves once. In a
+     * notification, give $this->id: Laravel keeps it when the queue tries again.
+     */
+    public function idempotencyKey(?string $key): self
+    {
+        return $this->with(['idempotencyKey' => $key]);
+    }
+
+    /**
      * Any other option of the message: ['viewOnce' => true].
      *
      * @param  array<string, mixed>  $options

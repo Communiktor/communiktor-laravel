@@ -5,11 +5,18 @@ namespace Communiktor\Laravel\Tests;
 use Communiktor\CommuniktorException;
 use Communiktor\Laravel\CommuniktorMessage;
 use Communiktor\Laravel\Facades\Communiktor;
+use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
+use Illuminate\Notifications\ChannelManager;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Notifications\Notification;
+use Illuminate\Notifications\SendQueuedNotifications;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Notification as AnyNotification;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Str;
 
 final class NotificationTest extends TestCase
 {
@@ -192,6 +199,27 @@ final class NotificationTest extends TestCase
         ini_set('zend.exception_ignore_args', (string) $kept);
     }
 
+    public function test_a_queued_notification_keeps_its_key_when_it_is_tried_again(): void
+    {
+        Http::fake(['*' => Http::sequence()->push(status: 502)->push(['success' => true, 'data' => ['message' => 'm-1']])]);
+        Queue::fake();
+        AnyNotification::route('communiktor', '+237 690 00 00 05')->notify(new OrderReady);
+        $job = serialize(Queue::pushed(SendQueuedNotifications::class)->sole());
+
+        $failed = null;
+        try {
+            unserialize($job)->handle($this->app->make(ChannelManager::class));
+        } catch (CommuniktorException $failed) {
+        }
+        self::assertTrue($failed?->uncertain);
+        unserialize($job)->handle($this->app->make(ChannelManager::class));
+
+        [$first, $second] = array_column(Http::recorded()->all(), 0);
+        self::assertTrue(Str::isUuid($first->header('Idempotency-Key')[0]));
+        self::assertSame([$first->header('Idempotency-Key'), $first->body()], [$second->header('Idempotency-Key'), $second->body()]);
+        self::assertStringNotContainsStringIgnoringCase('idempotency', $first->body());
+    }
+
     public function test_the_facade_and_a_missing_key(): void
     {
         Communiktor::fake();
@@ -227,5 +255,20 @@ final class NotificationTest extends TestCase
         self::assertSame(['instance' => 'SHOP', 'filename' => 'été.pdf', 'size' => 7], json_decode($asked->body(), true));
         self::assertSame(['PUT', '%PDF é', ['application/octet-stream'], false], [$put->method(), $put->body(), $put->header('Content-Type'), $put->hasHeader('X-API-KEY')]);
         self::assertSame($file['url'], $message['url']);
+    }
+}
+
+final class OrderReady extends Notification implements ShouldQueue
+{
+    use Queueable;
+
+    public function via(): array
+    {
+        return ['communiktor'];
+    }
+
+    public function toCommuniktor(): CommuniktorMessage
+    {
+        return CommuniktorMessage::text('Your order is ready')->idempotencyKey($this->id);
     }
 }
